@@ -47,14 +47,20 @@ The star rating and the photo placeholder are written directly inside `ListingCa
 
 **Room detail**
 
-- `PhotoGallery`
-  - `BackButton`
-- `RoomHeader`
-- `HostInfo`
-- `AmenitiesGrid`
-- `BookingCard`
-  - `GuestCounter`
+- `Navbar` *(shared, without the search box)*
+  - `Logo` *(shared)*
+  - `UserMenu` *(shared)*
 - `RoomSkeleton` (shown while loading)
+- `RoomNotFound` (shown when no room matches the id)
+- `RoomDetails` (the loaded room)
+  - `BackButton`
+  - `PhotoGallery`
+  - `RoomHeader`
+  - `HostInfo`
+  - `AmenitiesGrid`
+    - `AmenityItem`
+  - `BookingCard`
+    - `GuestCounter`
 
 ## State and data loading
 
@@ -84,8 +90,11 @@ Every page loads its mock data in a `useEffect` that runs once, on mount. It set
 
 - `room` (`Room | null`, starts as `null`).
 - `isLoading` (`boolean`, starts as `true`).
-- `useEffect` (runs on mount and when `id` changes): it reads `id` with `useParams()`. After the delay, it calls `getRoomById(id)`, stores the result (or `null`), and sets `isLoading` to false.
-- While loading, the page shows `RoomSkeleton`. If loading is done and `room` is `null`, it shows "Room not found" with a link back to the catalog.
+- `loadedId` (`string`, starts as the current `id`). It tracks which id the state belongs to.
+- The page reads `id` with `useParams<{ id: string }>()` from `next/navigation`.
+- Reset on id change: if `loadedId` differs from `id`, the page sets `loadedId` to `id`, `room` to `null` and `isLoading` to true during render. This is React's recommended way to reset state when an input changes. Calling `setIsLoading(true)` inside the effect is flagged by the `react-hooks/set-state-in-effect` lint rule, because it causes an extra render.
+- `useEffect` (depends on `[id]`): after the delay, it calls `getRoomById(id)`, stores the result (or `null`), and sets `isLoading` to false. The cleanup clears the timeout. The effect only sets state inside the timer.
+- While loading, the page shows `RoomSkeleton`. If loading is done and `room` is `null`, it shows `RoomNotFound`. Otherwise it shows `RoomDetails`.
 - `PhotoGallery` has its own `index` (`number`, starts as `0`).
 - `BookingCard` has its own `guests` (`number`, starts as `1`, kept between 1 and `maxGuests`).
 
@@ -112,7 +121,9 @@ The mock data lives in `src/data/categories.ts` (6 categories) and `src/data/roo
 All internal navigation uses the Next.js `<Link>` component:
 
 - A listing card links to its room page (`/rooms/[id]`).
-- The back button on the room page links to the catalog (`/catalog`).
+- The back button on the room page ("← Back to stays") links to the catalog (`/catalog`).
+- The "Room not found" message links to the catalog (`/catalog`).
+- The "Show all stays" link under the home grid links to the catalog (`/catalog`).
 - The logo links to the home page (`/`).
 - The user menu links to Home (`/`) and the catalog (`/catalog`).
 
@@ -140,6 +151,13 @@ The specs started from what the screenshots show. These changes bring them in li
 12. **"All" chip.** The reference has no way to clear a category. `CategoryFilter` adds an "All" chip first, and clicking the active chip also clears the filter.
 13. **No `StarRating` or `PhotoPlaceholder` components.** Both are a line or two of markup, so they live inside `ListingCard`.
 14. **Original brand.** The app is called "nookstay". It uses a teal accent and its own house icon, not the reference site's name, logo or colours.
+15. **Room page keeps the navbar, without search.** The screenshot has no navbar on the room page. The brief asks for the same navbar on every page, so the room page shows it with only the logo and the user menu. `Navbar`'s search props are optional, and the search box only appears when both are passed.
+16. **Back button above the gallery.** The screenshot puts a round back arrow over the photo. Here it is a plain "← Back to stays" link above the gallery, so its label is visible and it never covers the photo.
+17. **Gallery shape on desktop.** The gallery is `aspect-[4/3]` on mobile, like the screenshot, and a wider `aspect-[21/9]` from `md:` so it doesn't push the details off screen. Prev/next buttons and the counter sit inside the photo. Moving to another room starts the gallery at photo 1 again.
+18. **Room header aligned left on desktop.** The screenshot centres the title block. It stays centred on mobile and is left-aligned from `md:`, lining up with the details column.
+19. **Amenities in 2 columns on mobile.** The screenshot lists one amenity per row. The brief asks for 2 columns, which keeps the list short at 375px. Each item is an `AmenityItem`.
+20. **Simpler booking card.** The screenshot shows a "from" price, a date picker and room types. The brief needs only the nightly price, a guest counter and a reserve button. `BookingCard` takes just `pricePerNight` and `maxGuests`. "Reserve" only shows a demo confirmation line.
+21. **Not-found and loaded states as components.** The screenshot only shows a loaded room. The brief adds a not-found message, so the page switches between `RoomSkeleton`, `RoomNotFound` and `RoomDetails`. This keeps the page file short.
 
 ### Home spec (docs/screenshots/home.png)
 
@@ -273,76 +291,102 @@ Catalog component tree:
 
 ### Room spec (docs/screenshots/room.png)
 
-What the screenshot shows: a full-width photo with a round back button in its top-left corner and an "n / total" counter in its bottom-right. Below it is a white sheet with rounded top corners holding a centred title, a location line, and a row with the rating on one side and the review count on the other. Then come a price block with a full-width accent button and a description. Further down is an amenities list, one row per amenity with an icon. The captured listing has no host section, so `HostInfo` comes from the brief.
+What the screenshot shows: a full-width photo with a round back button in its top-left corner and an "n / total" counter in its bottom-right. Below it is a white sheet with rounded top corners holding a centred title, a location line, and a row with the rating on one side and the review count on the other. Then come a price block with a full-width accent button and a description. Further down is an amenities list, one row per amenity with an icon. The captured listing has no host section, so `HostInfo` comes from the brief. The round back arrow over the photo becomes a text link above the gallery, and the price block becomes a simpler booking card (see adjustments 15–21).
 
-**RoomPage** (`src/app/rooms/[id]/page.tsx`): reads the id from the URL, loads that room and shows it, a skeleton or a not-found message.
+**RoomPage** (`src/app/rooms/[id]/page.tsx`): reads the id from the URL, loads that room, and shows a skeleton, a not-found message or the room.
 
 - Props: none.
-- State: `room` and `isLoading`, plus a `useEffect` that reads `id` with `useParams<{ id: string }>()` and calls `getRoomById(id)` after the delay (see State and data loading). It is a client component.
-- Layout: while loading, it shows `RoomSkeleton`. If there is no room, it shows a centred column with "Room not found" and a `Link` back to `/catalog`. Otherwise it shows `PhotoGallery` at full width, then a `px-6` wrapper with `RoomHeader`, then a body: a single column on mobile, and `md:grid md:grid-cols-[1fr_360px] md:gap-12` from `md:` up.
+- State: `room`, `isLoading` and `loadedId`, plus a `useEffect` on `[id]` that calls `getRoomById(id)` after the delay (see State and data loading). It reads `id` with `useParams<{ id: string }>()`. It is a client component.
+- Layout: a column. First comes a sticky wrapper (`sticky top-0 z-20 bg-white shadow-sm`) holding `Navbar` with no search props, so only the logo and the user menu show. Then a `main` (`mx-auto max-w-6xl px-4 py-4`, `md:px-8 md:py-6`) holding one of: `RoomSkeleton` while loading, `RoomNotFound` when there is no match, or `RoomDetails`.
+
+**RoomDetails**: lays out a loaded room.
+
+- Props: `{ room: Room }`
+- State: none.
+- Layout: a column with `gap-6`: `BackButton`, then `PhotoGallery` (keyed by `room.id`), then a body. On mobile the body is a column with `gap-8`: the details, then the booking card. From `md:` up it is `grid grid-cols-3 items-start gap-12`. The details `div` (`md:col-span-2`, column with `gap-6`) holds `RoomHeader`, `HostInfo`, the description `p` and `AmenitiesGrid`. An `aside` in the third column holds `BookingCard` and is `md:sticky md:top-24`, so it stays under the navbar while the details scroll. Parent: `RoomPage`.
 
 **RoomSkeleton**: a grey pulsing placeholder shaped like the room page.
 
 - Props: none.
 - State: none.
-- Layout: a column of an `aspect-[4/3]` block, then a title bar and two text bars, all `bg-neutral-200 animate-pulse`. Parent: `RoomPage`.
+- Layout: a column with blocks for the back link, the gallery (`aspect-[4/3]`, `md:aspect-[21/9]`), the title and text lines, and the booking card. From `md:` up it uses the same 3-column grid as `RoomDetails`. All blocks are `bg-neutral-200 animate-pulse`. Parent: `RoomPage`.
 
-**BackButton**: a round icon link back to the catalog.
+**RoomNotFound**: the message shown when no room matches the id.
 
-- Props: `{ href?: string; label?: string }` (defaults: `"/catalog"` and `"Back to results"`; `label` is used as the `aria-label`)
+- Props: none.
 - State: none.
-- Layout: a `Link` styled `absolute top-4 left-4 z-10 grid h-9 w-9 place-items-center rounded-full bg-white shadow`. Parent: `PhotoGallery` (passed in as `overlay`).
+- Layout: a centred column (`py-24 text-center`) with an `h1` "Room not found", a short muted line, and a teal "Back to all stays" `Link` to `/catalog`. Parent: `RoomPage`.
 
-**PhotoGallery**: shows one photo at a time, with previous/next buttons and a position counter.
+**BackButton**: a text link back to the catalog.
 
-- Props: `{ images: string[]; title: string; overlay?: React.ReactNode }` (`images` are Tailwind background classes; `title` is used for the accessible label)
-- State: `index: number` (`useState(0)`). Previous and next wrap around with modulo arithmetic. It is a client component.
-- Layout: `relative aspect-[4/3] w-full overflow-hidden`, filled by a placeholder block using `images[index]` as its background class, with `role="img"` and `aria-label="{title}, photo {index+1} of {total}"`. Prev and next are round buttons centred vertically at the left and right edges, with `aria-label`s, and are hidden when there is only one image. The counter "index+1 / total" sits at `absolute bottom-3 right-3`. `overlay` goes in the top-left. Parent: `RoomPage`. Child: `BackButton`.
+- Props: `{ href?: string; label?: string }` (defaults: `"/catalog"` and `"Back to stays"`)
+- State: none.
+- Layout: a `Link` styled `inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold` that turns grey on hover, showing "← {label}". It sits above the gallery, not over it. Parent: `RoomDetails`.
+
+**PhotoGallery**: shows one photo placeholder at a time, with previous/next buttons and a position counter.
+
+- Props: `{ images: string[]; title: string }` (`images` are Tailwind background classes from `room.images`; `title` is used for the accessible label)
+- State: `index: number` (`useState(0)`). Previous and next wrap around: `(index + step + total) % total`. It is a client component. `RoomDetails` keys it by `room.id`, so a new room starts at photo 1.
+- Layout: `relative w-full overflow-hidden rounded-xl`, `aspect-[4/3]` on mobile and `md:aspect-[21/9]`. A colour block fills it, using `images[index]` as its background class, with `role="img"` and `aria-label="{title}, photo {n} of {total}"`. Previous (‹) and next (›) are round white buttons centred vertically at the left and right edges, with `aria-label`s "Previous photo" and "Next photo", and are hidden when there is only one image. The counter "{n} / {total}" (for example "2 / 5") is a dark pill at `absolute bottom-3 right-3` with `aria-live="polite"`. Parent: `RoomDetails`.
 
 **RoomHeader**: shows the title, rating, review count and location.
 
 - Props: `{ title: string; rating: number; reviewCount: number; location: string }`
 - State: none.
-- Layout: a centred column with `pt-6 text-center`: an `h1` (`text-2xl font-semibold`), then the location (muted), then a row with "★ rating" and "{reviewCount} reviews" separated by a divider. Parent: `RoomPage`.
+- Layout: a column, centred on mobile and left-aligned from `md:`. It holds an `h1` (`text-2xl`, `md:text-3xl`, `font-semibold`), then the location (muted), then a row with "★ {rating}" (two decimals) and "{reviewCount} reviews" ("review" when there is one) separated by a light divider. Parent: `RoomDetails`.
 
 **HostInfo**: introduces the host.
 
 - Props: `{ host: Host }`
 - State: none.
-- Layout: a row with `items-center gap-4 border-y py-6`: a round avatar placeholder (`h-12 w-12 rounded-full`, using `host.avatar` as its background class, with the host's initial in it), then a column with "Hosted by {name}", "{yearsHosting} years hosting" and an optional "Superhost" badge. Parent: `RoomPage` (left column).
+- Layout: a row with `items-center gap-4 border-y py-6`. On the left, a round avatar placeholder (`h-12 w-12 rounded-full`) using `host.avatar` as its background class, with the host's initial in it. On the right, a column with "Hosted by {name}", then "{n} years hosting" ("year" when it is one), followed by a small teal "Superhost" badge when `isSuperhost` is true. Parent: `RoomDetails`.
 
-**AmenitiesGrid**: lists what the place offers, each with an icon.
+**AmenitiesGrid**: lists what the place offers.
 
 - Props: `{ amenities: Amenity[]; limit?: number }` (default `limit` is 10)
 - State: none.
-- Layout: a section with an `h2`, then a `ul` styled `grid grid-cols-1 gap-4 md:grid-cols-2`. Each item is a row of icon and label. Parent: `RoomPage` (left column).
+- Layout: a `section` (labelled by its heading) with an `h2` "What this place offers", then a `ul` styled `grid grid-cols-2 gap-4`: 2 columns at every width. Children: `AmenityItem` × n. Parent: `RoomDetails`.
+
+**AmenityItem**: one amenity, as an icon and a label.
+
+- Props: `{ amenity: Amenity }`
+- State: none.
+- Layout: an `li` row with `items-center gap-3 text-sm`: the emoji icon (`text-xl`, hidden from screen readers), then the label. Parent: `AmenitiesGrid`.
 
 **BookingCard**: shows the nightly price, takes a guest count and offers a reserve button.
 
-- Props: `{ pricePerNight: number; rating: number; reviewCount: number; maxGuests: number }`
-- State: `guests: number` (`useState(1)`) and `confirmed: boolean` (`useState(false)`). There is no booking backend; clicking reserve only shows a confirmation line. It is a client component.
-- Layout: a card styled `rounded-xl border p-6 shadow-lg`, with a column inside: a row with "**$price** night" on the left and "★ rating" on the right, then `GuestCounter`, then a full-width accent button (`rounded-lg py-3`), then the line "You won't be charged yet". On mobile it sits inline after the amenities. From `md:` up it goes in the right column with `sticky top-24`. Parent: `RoomPage`. Child: `GuestCounter`.
+- Props: `{ pricePerNight: number; maxGuests: number }`
+- State: `guests: number` (`useState(1)`) and `confirmed: boolean` (`useState(false)`). Changing the guest count clamps it between 1 and `maxGuests` and clears `confirmed`. There is no booking backend; "Reserve" only sets `confirmed`. It is a client component.
+- Layout: a card styled `rounded-xl border p-6 shadow-lg`, with a column inside (`gap-5`): "**${price}** night", then `GuestCounter`, then a full-width teal "Reserve" button (`rounded-lg bg-teal-600 py-3`), then a centred line with `aria-live="polite"`. It reads "You won't be charged yet", or "Reserved for {n} guests (demo, nothing was booked)." after Reserve. On mobile it comes last, after the amenities. From `md:` up it is in the sticky third column. Parent: `RoomDetails` (inside the `aside`). Child: `GuestCounter`.
 
 **GuestCounter**: a − / + stepper for the number of guests, kept within limits.
 
-- Props: `{ value: number; min?: number; max: number; onChange: (n: number) => void }` (default `min` is 1)
-- State: none (controlled).
-- Layout: a row with `items-center justify-between`: the "Guests" label, then a row of a round "−" button, the value (`aria-live="polite"`) and a round "+" button. Each button is disabled at its limit and has an `aria-label`. Parent: `BookingCard`.
+- Props: `{ value: number; min?: number; max: number; onChange: (value: number) => void }` (default `min` is 1)
+- State: none (controlled by `BookingCard`). It is a client component because it has event handlers.
+- Layout: a row with `items-center justify-between`. On the left is a column with "Guests" and "Up to {max}". On the right is a row with a round "−" button, the value (`aria-live="polite"`) and a round "+" button. "−" is disabled at `min` and "+" at `max`, and disabled buttons turn light grey. The buttons have `aria-label`s "Remove a guest" and "Add a guest". Parent: `BookingCard`.
+
+**Navbar**: reused from the Home spec, with no search props, so the search box is hidden.
 
 Room component tree:
 
-- `RoomPage` (`src/app/rooms/[id]/page.tsx`, client: `room`, `isLoading`; reads `id` with `useParams`)
-  - `RoomSkeleton` (while loading)
-  - "Room not found" message and a `Link` to `/catalog` (when there is no match)
-  - otherwise:
-    - `PhotoGallery` (client: `index`)
-      - `BackButton` (as overlay, links to `/catalog`)
-    - `RoomHeader`
-    - body (one column on mobile, two from `md:` up)
-      - left column
-        - `HostInfo`
-        - description `<p>`
-        - `AmenitiesGrid`
-      - right column
-        - `BookingCard` (client: `guests`, `confirmed`)
-          - `GuestCounter`
+- `RoomPage` (`src/app/rooms/[id]/page.tsx`, client: `room`, `isLoading`, `loadedId`; reads `id` with `useParams`)
+  - sticky header wrapper
+    - `Navbar` (no search)
+      - `Logo`
+      - `UserMenu` (client: `open`)
+  - `main`, holding one of:
+    - `RoomSkeleton` (while loading)
+    - `RoomNotFound` (no match; `Link` to `/catalog`)
+    - `RoomDetails`
+      - `BackButton` (`Link` to `/catalog`)
+      - `PhotoGallery` (client: `index`; keyed by `room.id`)
+      - body (column on mobile, 3-column grid from `md:`)
+        - details (2 columns from `md:`)
+          - `RoomHeader`
+          - `HostInfo`
+          - description `<p>`
+          - `AmenitiesGrid`
+            - `AmenityItem` × n
+        - `aside` (sticky third column from `md:`)
+          - `BookingCard` (client: `guests`, `confirmed`)
+            - `GuestCounter`
