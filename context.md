@@ -1,261 +1,322 @@
-# Project context
+# Airbnb UI Clone: Context
 
-<!-- User description: to be written by the project owner. -->
+This project is an Airbnb-style UI clone built with Next.js 16, TypeScript and Tailwind. It is mobile-first: each page is designed at 375px first, and `md:` (768px) is the only desktop breakpoint. There are three pages: Home (`/`), Catalog (`/catalog`) and Room detail (`/rooms/[id]`). All data is local mock data in `src/data/`, and there is no backend.
+
+## The user
+
+The user is a traveler, on their phone, looking for a place to stay. They browse by trip type or search for a place, compare prices, and open a listing to check the photos, host, amenities and price. Their goal is to pick a place and decide how many guests to book for.
+
+## Pages
+
+**Home (`/`)**: The home page shows a navbar with the logo, a search bar and a user menu. Below it is a row of categories that scrolls sideways, then a grid of listing cards. While the listings load, grey placeholder cards show instead. Typing in the search bar filters the cards as you type. Picking a category filters them too. Tapping a card opens that room.
+
+**Catalog (`/catalog`)**: The catalog lists every stay. At the top it shows how many results there are and a control to sort them by price, ascending or descending. The results use the same listing cards as the home page. A map placeholder sits beside the list on desktop and below it on mobile. The user can change the sort order and tap a card to open that room.
+
+**Room detail (`/rooms/[id]`)**: The room page shows a photo gallery with previous and next buttons. Below it are the title, rating, number of reviews and location, then information about the host and a grid of amenities. A booking card shows the price per night and has a guest counter. A back button returns the user to the catalog. If the id in the URL doesn't match a room, the page shows a "Room not found" message.
+
+## Main components per view
+
+Components marked *(shared)* are used on more than one page.
+
+**Home**
+
+- `Navbar`
+  - `Logo`
+  - `SearchBar`
+  - `UserMenu`
+- `CategoryFilter`
+  - `CategoryChip`
+- `ListingGrid` *(shared: Home, Catalog)*
+  - `ListingCard` *(shared: Home, Catalog)*
+  - `ListingCardSkeleton` *(shared: Home, Catalog)*
+
+**Catalog**
+
+- `CatalogHeader`
+- `ResultsToolbar`
+- `ListingGrid` *(shared)*
+  - `ListingCard` *(shared)*
+  - `ListingCardSkeleton` *(shared)*
+- `MapPlaceholder`
+
+**Room detail**
+
+- `PhotoGallery`
+  - `BackButton`
+- `RoomHeader`
+- `HostInfo`
+- `AmenitiesGrid`
+- `BookingCard`
+  - `GuestCounter`
+- `RoomSkeleton` (shown while loading)
+
+## State and data loading
+
+Every page loads its mock data in a `useEffect` that runs once, on mount. It sets `isLoading` to true, waits about 1 second with `setTimeout`, then stores the data and sets `isLoading` to false. The cleanup clears the timeout. While `isLoading` is true, the page shows a loading indicator. All three pages are client components (`"use client"`), because they hold state.
+
+**Home** (`src/app/page.tsx`)
+
+- `listings` (`Listing[]`, starts as `[]`). It is filled with the mock rooms after the delay.
+- `isLoading` (`boolean`, starts as `true`).
+- `query` (`string`, starts as `""`). This is the search text. It is passed to `SearchBar` as `value` and `onChange`.
+- `activeCategory` (`string | null`, starts as `null`).
+- `useEffect` (mount only): the simulated load described above.
+- The visible cards are computed on each render from `listings`. They are filtered by `activeCategory`, and by `query` matched case-insensitively against title and location. Typing filters the cards on every keystroke. The filtered list is not stored in state.
+- `UserMenu` has its own `open` (`boolean`) and a `useEffect` that closes the menu on Escape or on a click outside it.
+
+**Catalog** (`src/app/catalog/page.tsx`)
+
+- `listings` (`Listing[]`, starts as `[]`).
+- `isLoading` (`boolean`, starts as `true`).
+- `sort` (`SortOrder`, starts as `"price-asc"`).
+- `useEffect` (mount only): the simulated load.
+- The sorted list is computed on each render from `listings` and `sort`.
+
+**Room detail** (`src/app/rooms/[id]/page.tsx`)
+
+- `room` (`Room | null`, starts as `null`).
+- `isLoading` (`boolean`, starts as `true`).
+- `useEffect` (runs on mount and when `id` changes): it reads `id` with `useParams()`. After the delay, it calls `getRoomById(id)`, stores the result (or `null`), and sets `isLoading` to false.
+- While loading, the page shows `RoomSkeleton`. If loading is done and `room` is `null`, it shows "Room not found" with a link back to the catalog.
+- `PhotoGallery` has its own `index` (`number`, starts as `0`).
+- `BookingCard` has its own `guests` (`number`, starts as `1`, kept between 1 and `maxGuests`).
+
+## Data shapes
+
+The types live in `src/types/listing.ts`. Images are placeholders: each one is a Tailwind background class, such as `"bg-sky-300"`, not an image URL.
+
+**Category**: `id` (string), `label` (string), `icon` (string, an emoji).
+
+**Host**: `name` (string), `avatar` (string, a Tailwind background class), `yearsHosting` (number), `isSuperhost` (boolean).
+
+**Amenity**: `id` (string), `label` (string), `icon` (string, an emoji).
+
+**Listing**: the summary shown on a card. Fields: `id` (string), `title` (string), `location` (string, "City, Country"), `categoryId` (string), `pricePerNight` (number), `rating` (number, 0 to 5), `reviewCount` (number), `thumbnail` (string, a Tailwind background class).
+
+**Room**: extends Listing. It adds `images` (string array, 4 to 5 placeholders), `description` (string), `host` (Host), `amenities` (Amenity array) and `maxGuests` (number).
+
+**SortOrder**: either `"price-asc"` or `"price-desc"`.
+
+The mock data lives in `src/data/categories.ts` (6 categories) and `src/data/rooms.ts` (10 rooms, plus a `getRoomById(id)` helper).
+
+## Navigation
+
+All internal navigation uses the Next.js `<Link>` component:
+
+- A listing card links to its room page (`/rooms/[id]`).
+- The back button on the room page links to the catalog (`/catalog`).
+- The logo links to the home page (`/`).
+- The user menu links to Home (`/`) and the catalog (`/catalog`).
 
 ## Component specs (from screenshots)
 
-Source screenshots (375px mobile viewport, captured 2026-12-17): `docs/screenshots/home.png`, `docs/screenshots/catalog.png`, `docs/screenshots/room.png`. They are layout references only. Use an original brand name, logo and accent colour, and placeholder listing data from `src/data/`. Do not reuse text or photos from the reference site.
+The screenshots (375px mobile viewport) are layout references only. Build with an original brand name, logo and accent colour, and the mock data in `src/data/`. Do not reuse text or photos from the reference site.
 
-Ground rules for every component:
+Rules for every component: one per file in `src/components/`, under ~80 lines, Tailwind only, no UI libraries. Design mobile-first, and use `md:` (768px) as the only desktop breakpoint. Add `"use client"` only to components with state or event handlers. Left out because the brief doesn't need them: login and sign-up, wishlist hearts, share buttons, the app-download banner, promo popups, the bottom tab bar, the footer, date pickers, room-type lists and reviews.
 
-- One component per file in `src/components/`, under ~80 lines.
-- Tailwind classes only. No UI libraries and no CSS modules.
-- Mobile-first: design at 375px, then widen the grid with `sm:` and `lg:` breakpoints.
-- Add `"use client"` only to components that hold state or handle events. Pages stay Server Components unless they need state.
-- Left out (outside the brief): login and sign-up, wishlist hearts, share button, the "get the app" banner, promo toasts, the bottom tab bar, the footer, the date-picker calendar, room-type lists and reviews.
+### Adjustments from screenshots to brief
 
-### Shared types (`src/types/listing.ts`)
+The specs started from what the screenshots show. These changes bring them in line with the brief:
 
-```ts
-export type Category = {
-  id: string;
-  label: string;
-  icon: string; // emoji or path to a local SVG
-};
+1. **Separate Listing and Room types.** A card only needs summary fields, and the room page needs the full detail. `Room` extends `Listing`, so a room can be passed to a card.
+2. **One desktop breakpoint.** The brief sets desktop at 768px, so every spec uses `md:` and nothing else (no `sm:`, `lg:` or `xl:`).
+3. **Map below the cards on mobile.** The screenshot shows the map above the list. The brief puts it below.
+4. **Room page loading state.** The brief asks for a loading state on every page, so the room page gets `isLoading`, a skeleton and a "Room not found" message.
+5. **Search filters in place.** The search bar on the reference site leads to a results page. The brief wants it to filter the home cards on every keystroke, so `query` lives in the Home page and `SearchBar` is a controlled input. It is no longer a form that goes to `/catalog`, so the catalog shows all rooms.
+6. **Load once on mount.** The home page loads its data once. Category and search filter the loaded list on each render and do not reload it. The old `HomeListings` wrapper is gone, and its state moved into the Home page.
+7. **Placeholder images.** Images are Tailwind colour blocks instead of photos, so there are no image files or `next/image`.
 
-export type Host = {
-  name: string;
-  avatarUrl: string;
-  yearsHosting: number;
-  isSuperhost: boolean;
-};
+### Home spec (docs/screenshots/home.png)
 
-export type Listing = {
-  id: string;
-  title: string;
-  location: string;        // "City, Country"
-  categoryId: string;
-  pricePerNight: number;   // whole currency units
-  rating: number;          // 0–5, one decimal
-  reviewCount: number;
-  images: string[];        // at least 1
-  description: string;
-  host: Host;
-  amenities: Amenity[];
-  maxGuests: number;
-};
+What the screenshot shows: a full-width pill search bar at the top, then a row of icon-and-label category chips that scrolls sideways, then stacked sections of listing cards. Each card is a rounded square photo with a title, price and rating below it. On mobile the reference has no logo or user menu at the top; both come from the brief. The reference shows cards in sideways carousels, but the brief asks for a grid, so this spec uses a grid.
 
-export type Amenity = {
-  id: string;
-  label: string;
-  icon: string;
-};
+Types come from `src/types/listing.ts` (see Data shapes above).
 
-export type SortOrder = "price-asc" | "price-desc";
-```
-
-### Shared component
-
-**ListingCard** (`ListingCard.tsx`): shows one listing as a tappable card that links to its room page.
-
-- Props: `{ listing: Listing; href: string }`
-- State: none.
-- Layout: a `Link` wrapping a column. On top, an image with `aspect-square rounded-xl object-cover` (the first image only; the reference has a carousel there, which is out of scope). Below it, a text block: a row with the title (truncated, `font-semibold`) on the left and "★ rating" on the right; then the location in muted text; then "**$price** night".
-- Parent: `ListingGrid`. Children: none.
-
-**ListingCardSkeleton** (`ListingCardSkeleton.tsx`): a grey placeholder with the same shape as `ListingCard`, shown while data loads.
+**HomePage** (`src/app/page.tsx`): holds the home page state, loads the listings and filters them.
 
 - Props: none.
+- State: `listings`, `isLoading`, `query` and `activeCategory`, plus the mount-only `useEffect` (see State and data loading). It is a client component.
+- Layout: a column holding `Navbar`, then `CategoryFilter` (sticky under the navbar), then a `main` with `px-4 py-6` that contains `ListingGrid`. The categories come from `src/data/categories.ts`.
+
+**Navbar**: the sticky top bar holding the logo, the search bar and the user menu.
+
+- Props: `{ query: string; onQueryChange: (value: string) => void }`, passed straight through to `SearchBar`.
 - State: none.
-- Layout: an `aspect-square rounded-xl` block followed by three text bars, all `bg-neutral-200 animate-pulse`.
+- Layout: `sticky top-0 z-20 bg-white border-b px-4 py-3`, laid out as a row with `items-center gap-3`. Its children, left to right, are `Logo`, `SearchBar` (`flex-1`) and `UserMenu`. Parent: `HomePage`.
 
-**ListingGrid** (`ListingGrid.tsx`): lays out listing cards in a responsive grid and swaps in skeletons while loading.
+**Logo**: the brand mark, linking to the home page.
 
-- Props: `{ listings: Listing[]; isLoading?: boolean; skeletonCount?: number }` (default `skeletonCount` is 6)
+- Props: `{ compact?: boolean }` (`compact` shows the icon without the wordmark)
 - State: none.
-- Layout: `grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`. While `isLoading`, it renders `skeletonCount` × `ListingCardSkeleton`. If the list is empty and not loading, it shows a short empty-state message.
-- Parent: `HomePage` or `CatalogPage`. Children: `ListingCard` / `ListingCardSkeleton`.
+- Layout: a `Link href="/"` with an icon and the brand name in a row. The wordmark is `hidden md:inline` unless `compact`. Parent: `Navbar`.
 
----
+**SearchBar**: a controlled, pill-shaped search input that filters the home cards as you type.
 
-### 1. Home (`src/app/page.tsx`)
+- Props: `{ value: string; onChange: (value: string) => void; placeholder?: string }` (default placeholder `"Search destinations"`)
+- State: none (controlled by `HomePage`).
+- Layout: a `div` with `role="search"`, styled `rounded-full border shadow-md`, laid out as a row: magnifier icon, then an `input type="search"` (`flex-1`) that calls `onChange(e.target.value)` on every keystroke. When `value` isn't empty, a small clear (×) button appears and calls `onChange("")`. Parent: `Navbar`.
 
-Reference layout: a pill-shaped search bar with a magnifier icon pinned at the top, then a row of category chips (icon and label) that scrolls sideways, then sections of listing cards.
+**UserMenu**: a round avatar/menu button that opens a small dropdown of in-app links.
 
-**Navbar** (`Navbar.tsx`): the sticky top bar holding the brand mark and the search bar.
+- Props: `{ links?: { label: string; href: string }[] }` (default: Home `/` and Browse stays `/catalog`)
+- State: `open: boolean` (`useState`). A `useEffect` closes the menu on Escape or on a click outside it, and cleans up its listeners. It is a client component. It has no login items.
+- Layout: `relative`. The trigger is a `button` with `rounded-full border` holding a row of a hamburger icon and an avatar circle, with `aria-expanded`. When open, a `ul` appears below it, styled `absolute right-0 mt-2 w-48 rounded-xl shadow-lg bg-white`, with `Link`s stacked in a column. Parent: `Navbar`.
 
-- Props: `{ children?: React.ReactNode }` (the slot for `SearchBar`)
-- State: none.
-- Layout: `sticky top-0 z-20 bg-white border-b`. Inside is a row with `px-4 py-3`. The brand mark shows on `sm:` and up. On mobile, the search bar fills the full width.
-- Parent: `HomePage`. Children: `SearchBar`.
-
-**SearchBar** (`SearchBar.tsx`): a pill search input that sends the user to the catalog with the typed destination.
-
-- Props: `{ defaultValue?: string; action?: string }` (default `action` is `"/catalog"`)
-- State: `query: string` (`useState`). This component is a client component.
-- Layout: a `form` with `role="search"`, styled `rounded-full shadow-md border` and laid out as a row: magnifier icon, `input` (`flex-1`, placeholder "Where to?"), then a round accent-colour submit button. On submit it calls `router.push(\`/catalog?q=${encodeURIComponent(query)}\`)`.
-- Parent: `Navbar`. Children: none.
-
-**CategoryFilter** (`CategoryFilter.tsx`): a row of category chips that scrolls sideways and sets the active category.
+**CategoryFilter**: a row of category chips that scrolls sideways and selects one category.
 
 - Props: `{ categories: Category[]; activeId: string | null; onChange: (id: string | null) => void }`
-- State: none (controlled by the parent).
-- Layout: `flex gap-3 overflow-x-auto px-4 py-3 snap-x` with the scrollbar hidden. The first chip is "All" (`id = null`). The parent renders it below `Navbar`, and it sticks just under it.
-- Parent: `HomeListings`. Children: `CategoryChip`.
+- State: none (controlled by `HomePage`).
+- Layout: a row styled `flex gap-3 overflow-x-auto px-4 py-3 snap-x` with the scrollbar hidden. The first chip is "All" (`null`). Parent: `HomePage`. Children: `CategoryChip` × n.
 
-**CategoryChip** (`CategoryChip.tsx`): one selectable category pill.
+**CategoryChip**: one selectable category pill.
 
 - Props: `{ category: Category; isActive: boolean; onClick: () => void }`
 - State: none.
-- Layout: a `button` holding a row of icon and label, `rounded-full border px-4 py-2 shrink-0 snap-start`. When active it gets `border-neutral-900 bg-neutral-100 font-semibold`, plus `aria-pressed`.
-- Parent: `CategoryFilter`.
+- Layout: a `button` holding a row of icon and label, styled `shrink-0 snap-start rounded-full border px-4 py-2`. When active it adds `border-neutral-900 bg-neutral-100 font-semibold` and sets `aria-pressed`. Parent: `CategoryFilter`.
 
-**HomeListings** (`HomeListings.tsx`): the client wrapper that owns the selected category, filters the listings and fakes a loading delay.
+**ListingGrid** (shared with Catalog): lays out listing cards in a responsive grid, with skeletons while loading.
 
-- Props: `{ categories: Category[]; listings: Listing[] }`
-- State:
-  - `activeCategory: string | null` (`useState(null)`)
-  - `isLoading: boolean` (`useState(true)`)
-  - `useEffect`: set `isLoading` to true, then false after about 600 ms with `setTimeout`. It runs on mount and whenever `activeCategory` changes. The cleanup clears the timeout.
-- Layout: a column holding `CategoryFilter` and then a `main` with `px-4 py-6` that contains `ListingGrid` (filtered by `categoryId`).
-- Parent: `HomePage`. Children: `CategoryFilter`, `ListingGrid`.
-
-**Home tree**
-
-```
-HomePage (src/app/page.tsx, server)
-├── Navbar
-│   └── SearchBar            (client)
-└── HomeListings             (client: activeCategory, isLoading)
-    ├── CategoryFilter
-    │   └── CategoryChip × n
-    └── ListingGrid
-        └── ListingCard × n  | ListingCardSkeleton × 6
-```
-
----
-
-### 2. Catalog (`src/app/catalog/page.tsx`)
-
-Reference layout: a compact header with a back arrow, a pill summarising the search and a filter icon. Below it is a single column of large listing cards, each a rounded photo with title, rating, location and price underneath. The map is behind a toggle in the reference; here it is a static placeholder panel.
-
-**CatalogHeader** (`CatalogHeader.tsx`): the top bar with a back link and a summary of the current search.
-
-- Props: `{ query: string }`
+- Props: `{ listings: Listing[]; isLoading?: boolean; skeletonCount?: number; columns?: 2 | 3 }` (default `skeletonCount` is 6; `columns` is how many columns to use from `md:` up, default 3)
 - State: none.
-- Layout: `sticky top-0 z-20 bg-white border-b` with a row inside: a back `Link` to `/` (circular icon button), then the search summary pill (`flex-1 rounded-full border text-center`, showing the query or "Anywhere").
-- Parent: `CatalogPage`. Children: none.
+- Layout: `grid grid-cols-1 gap-6`, plus `md:grid-cols-3` (or `md:grid-cols-2` when `columns` is 2). It renders `ListingCardSkeleton` × `skeletonCount` while loading, `ListingCard` × n otherwise, and a short "No stays match your search" message when the list is empty. Parents: `HomePage` and `CatalogPage`.
 
-**ResultsToolbar** (`ResultsToolbar.tsx`): shows how many results there are and lets the user sort by price.
+**ListingCard** (shared with Catalog): one listing as a tappable card linking to its room page.
 
-- Props: `{ count: number; sort: SortOrder; onSortChange: (s: SortOrder) => void }`
+- Props: `{ listing: Listing }` (it links to `/rooms/${listing.id}`)
+- State: none.
+- Layout: a `Link` wrapping a column. On top, a placeholder block styled `aspect-square w-full rounded-xl`, using `listing.thumbnail` as its background class. Below it: a row with the title (truncated, `font-semibold`) and "★ rating" pushed apart with `justify-between`, then the location (muted), then "**$price** night". Parent: `ListingGrid`.
+
+**ListingCardSkeleton** (shared with Catalog): a grey pulsing placeholder shaped like `ListingCard`.
+
+- Props: none.
+- State: none.
+- Layout: a column of an `aspect-square rounded-xl` block and three text bars, all `bg-neutral-200 animate-pulse`. Parent: `ListingGrid`.
+
+Home component tree:
+
+- `HomePage` (`src/app/page.tsx`, client: `listings`, `isLoading`, `query`, `activeCategory`)
+  - `Navbar`
+    - `Logo`
+    - `SearchBar` (controlled: `value={query}`, `onChange={setQuery}`)
+    - `UserMenu` (client: `open`)
+  - `CategoryFilter`
+    - `CategoryChip` × n
+  - `main`
+    - `ListingGrid`
+      - `ListingCard` × n, or `ListingCardSkeleton` × 6 while loading
+
+### Catalog spec (docs/screenshots/catalog.png)
+
+What the screenshot shows: a compact header with a back arrow, a pill summarising the search and a filter icon. Below it is a row of filter pills that scrolls sideways, then a map with price markers. A sheet over the bottom of the map shows the results count, followed by a single column of large listing cards (a rounded photo, then title, rating, location and price). The filter pills are out of scope. The map becomes a static placeholder below the cards on mobile, and price sorting comes from the brief.
+
+**CatalogPage** (`src/app/catalog/page.tsx`): loads all rooms, sorts them by price and arranges the list and map.
+
+- Props: none.
+- State: `listings`, `isLoading` and `sort`, plus the mount-only `useEffect` (see State and data loading). The sorted list is computed each render by copying `listings` and sorting by `pricePerNight`. It is a client component.
+- Layout: a column holding `CatalogHeader`, then `ResultsToolbar`, then a body. On mobile the body is a column with `ListingGrid` first and `MapPlaceholder` below it. From `md:` up it is `grid grid-cols-[1fr_40%] gap-6`, with the list (`columns={2}`) on the left and the map on the right.
+
+**CatalogHeader**: the top bar with a back link to home and the page title.
+
+- Props: `{ title?: string }` (default `"All stays"`)
+- State: none.
+- Layout: `sticky top-0 z-20 bg-white border-b px-4 py-3`, laid out as a row: a round back `Link` to `/`, then the title pill (`flex-1 rounded-full border text-center`). Parent: `CatalogPage`.
+
+**ResultsToolbar**: shows the results count and a price sort control.
+
+- Props: `{ count: number; sort: SortOrder; onSortChange: (sort: SortOrder) => void }`
 - State: none (controlled).
-- Layout: a row with `justify-between items-center px-4 py-3`. On the left, "{count} stays" (`text-sm font-semibold`). On the right, a labelled `select` with the options "Price: low to high" and "Price: high to low".
-- Parent: `CatalogResults`.
+- Layout: a row with `items-center justify-between px-4 py-3`. On the left is "{count} stays" (`font-semibold`); on the right, a labelled `select` with "Price: low to high" and "Price: high to low". While loading, the count shows "Loading…". Parent: `CatalogPage`.
 
-**MapPlaceholder** (`MapPlaceholder.tsx`): a grey panel that stands in for the map.
+**MapPlaceholder**: a grey panel standing in for the map.
 
-- Props: `{ label?: string }` (default is `"Map coming soon"`)
+- Props: `{ label?: string }` (default `"Map coming soon"`)
 - State: none.
-- Layout: `rounded-xl bg-neutral-200 grid place-items-center text-neutral-500`. On mobile it is `h-48` and sits above the list. From `lg:` up it is `sticky top-20 h-[calc(100vh-6rem)]`.
-- Parent: `CatalogResults`.
+- Layout: `rounded-xl bg-neutral-200 grid place-items-center text-neutral-500`. It is `h-48` on mobile, below the cards, and `sticky top-20 h-[calc(100vh-6rem)]` from `md:` up. Parent: `CatalogPage`.
 
-**CatalogResults** (`CatalogResults.tsx`): the client wrapper that filters by query, sorts by price, and arranges the list and the map.
+**ListingGrid / ListingCard / ListingCardSkeleton**: reused unchanged from the Home spec.
 
-- Props: `{ listings: Listing[]; query: string }`
-- State:
-  - `sort: SortOrder` (`useState("price-asc")`)
-  - `isLoading: boolean` plus a `useEffect` with the same fake delay as `HomeListings`, so both pages share the same loading pattern.
-  - Results are derived with `useMemo`: filter by `query` (case-insensitive match on `location` or `title`), then sort by `pricePerNight`.
-- Layout: a column holding `ResultsToolbar`, then a body that is a column on mobile and `lg:grid lg:grid-cols-[1fr_40%] lg:gap-6` on wider screens. The `ListingGrid` goes in the left column and `MapPlaceholder` in the right; on mobile the map stacks first.
-- Parent: `CatalogPage`. Children: `ResultsToolbar`, `ListingGrid`, `MapPlaceholder`.
+Catalog component tree:
 
-**CatalogPage** reads `searchParams.q`. In this Next.js version `searchParams` is a Promise, so it must be awaited. The page passes the query down along with the data from `src/data/`.
+- `CatalogPage` (`src/app/catalog/page.tsx`, client: `listings`, `isLoading`, `sort`)
+  - `CatalogHeader`
+  - `ResultsToolbar`
+  - body (column on mobile, two columns from `md:` up)
+    - `ListingGrid` (`columns={2}`)
+      - `ListingCard` × n, or `ListingCardSkeleton` × 6 while loading
+    - `MapPlaceholder` (below the cards on mobile, right column from `md:` up)
 
-**Catalog tree**
+### Room spec (docs/screenshots/room.png)
 
-```
-CatalogPage (src/app/catalog/page.tsx, server; awaits searchParams)
-├── CatalogHeader
-└── CatalogResults           (client: sort, isLoading)
-    ├── ResultsToolbar
-    ├── MapPlaceholder
-    └── ListingGrid
-        └── ListingCard × n  | ListingCardSkeleton × n
-```
+What the screenshot shows: a full-width photo with a round back button in its top-left corner and an "n / total" counter in its bottom-right. Below it is a white sheet with rounded top corners holding a centred title, a location line, and a row with the rating on one side and the review count on the other. Then come a price block with a full-width accent button and a description. Further down is an amenities list, one row per amenity with an icon. The captured listing has no host section, so `HostInfo` comes from the brief.
 
----
+**RoomPage** (`src/app/rooms/[id]/page.tsx`): reads the id from the URL, loads that room and shows it, a skeleton or a not-found message.
 
-### 3. Room detail (`src/app/rooms/[id]/page.tsx`)
+- Props: none.
+- State: `room` and `isLoading`, plus a `useEffect` that reads `id` with `useParams<{ id: string }>()` and calls `getRoomById(id)` after the delay (see State and data loading). It is a client component.
+- Layout: while loading, it shows `RoomSkeleton`. If there is no room, it shows a centred column with "Room not found" and a `Link` back to `/catalog`. Otherwise it shows `PhotoGallery` at full width, then a `px-6` wrapper with `RoomHeader`, then a body: a single column on mobile, and `md:grid md:grid-cols-[1fr_360px] md:gap-12` from `md:` up.
 
-Reference layout: a full-bleed photo at the top, with a round back button over its top-left corner and an "n / total" counter at the bottom-right. Below it is a white sheet with rounded top corners holding the centred title, a location line and a rating/review-count row. Then come a description, an amenities list with an icon on each row, and a price block with a full-width accent button. On mobile the price block sits inline; on desktop the reference puts it in a sticky sidebar.
+**RoomSkeleton**: a grey pulsing placeholder shaped like the room page.
 
-**BackButton** (`BackButton.tsx`): a round icon link that returns to the catalog.
-
-- Props: `{ href?: string; label?: string }` (defaults are `"/catalog"` and `"Back to results"`; `label` is used as the `aria-label`)
+- Props: none.
 - State: none.
-- Layout: a `Link` styled `absolute top-4 left-4 z-10 h-9 w-9 rounded-full bg-white shadow grid place-items-center`, laid over the gallery.
-- Parent: `PhotoGallery` (passed in as an overlay) or the page wrapper.
+- Layout: a column of an `aspect-[4/3]` block, then a title bar and two text bars, all `bg-neutral-200 animate-pulse`. Parent: `RoomPage`.
 
-**PhotoGallery** (`PhotoGallery.tsx`): shows one photo at a time with previous/next controls and a position counter.
+**BackButton**: a round icon link back to the catalog.
 
-- Props: `{ images: string[]; alt: string; overlay?: React.ReactNode }`
+- Props: `{ href?: string; label?: string }` (defaults: `"/catalog"` and `"Back to results"`; `label` is used as the `aria-label`)
+- State: none.
+- Layout: a `Link` styled `absolute top-4 left-4 z-10 grid h-9 w-9 place-items-center rounded-full bg-white shadow`. Parent: `PhotoGallery` (passed in as `overlay`).
+
+**PhotoGallery**: shows one photo at a time, with previous/next buttons and a position counter.
+
+- Props: `{ images: string[]; title: string; overlay?: React.ReactNode }` (`images` are Tailwind background classes; `title` is used for the accessible label)
 - State: `index: number` (`useState(0)`). Previous and next wrap around with modulo arithmetic. It is a client component.
-- Layout: `relative aspect-[4/3] w-full overflow-hidden` with an `Image` filling it (`object-cover`). Prev and next are round `button`s centred vertically at the left and right edges, with `aria-label`s, and are hidden when there is only one image. The counter pill "index+1 / length" sits `absolute bottom-3 right-3`. `overlay` (the `BackButton`) goes in the top-left.
-- Parent: `RoomPage`. Children: `BackButton` (through `overlay`).
+- Layout: `relative aspect-[4/3] w-full overflow-hidden`, filled by a placeholder block using `images[index]` as its background class, with `role="img"` and `aria-label="{title}, photo {index+1} of {total}"`. Prev and next are round buttons centred vertically at the left and right edges, with `aria-label`s, and are hidden when there is only one image. The counter "index+1 / total" sits at `absolute bottom-3 right-3`. `overlay` goes in the top-left. Parent: `RoomPage`. Child: `BackButton`.
 
-**RoomHeader** (`RoomHeader.tsx`): shows the listing title, rating and location.
+**RoomHeader**: shows the title, rating, review count and location.
 
 - Props: `{ title: string; rating: number; reviewCount: number; location: string }`
 - State: none.
-- Layout: a centred column with `px-6 pt-6 text-center`. It has an `h1` (`text-2xl font-semibold`), then the location in muted text, then a row with "★ rating" and "reviewCount reviews" separated by a divider.
-- Parent: `RoomPage`.
+- Layout: a centred column with `pt-6 text-center`: an `h1` (`text-2xl font-semibold`), then the location (muted), then a row with "★ rating" and "{reviewCount} reviews" separated by a divider. Parent: `RoomPage`.
 
-**HostInfo** (`HostInfo.tsx`): introduces the host with an avatar and a short summary of their hosting.
+**HostInfo**: introduces the host.
 
 - Props: `{ host: Host }`
 - State: none.
-- Layout: a row with `items-center gap-4 py-6 border-y`: a round avatar (`h-12 w-12 rounded-full`), then a column with "Hosted by {name}" and "{yearsHosting} years hosting", plus a "Superhost" badge if applicable.
-- Parent: `RoomPage`.
+- Layout: a row with `items-center gap-4 border-y py-6`: a round avatar placeholder (`h-12 w-12 rounded-full`, using `host.avatar` as its background class, with the host's initial in it), then a column with "Hosted by {name}", "{yearsHosting} years hosting" and an optional "Superhost" badge. Parent: `RoomPage` (left column).
 
-**AmenitiesGrid** (`AmenitiesGrid.tsx`): lists what the place offers, each with an icon.
+**AmenitiesGrid**: lists what the place offers, each with an icon.
 
 - Props: `{ amenities: Amenity[]; limit?: number }` (default `limit` is 10)
 - State: none.
-- Layout: a section with an `h2` ("What this place offers"), then a `ul` styled `grid grid-cols-1 gap-4 sm:grid-cols-2`. Each `li` is a row of icon and label.
-- Parent: `RoomPage`.
+- Layout: a section with an `h2`, then a `ul` styled `grid grid-cols-1 gap-4 md:grid-cols-2`. Each item is a row of icon and label. Parent: `RoomPage` (left column).
 
-**GuestCounter** (`GuestCounter.tsx`): a stepper that adds or removes guests within a min/max range.
+**BookingCard**: shows the nightly price, takes a guest count and offers a reserve button.
+
+- Props: `{ pricePerNight: number; rating: number; reviewCount: number; maxGuests: number }`
+- State: `guests: number` (`useState(1)`) and `confirmed: boolean` (`useState(false)`). There is no booking backend; clicking reserve only shows a confirmation line. It is a client component.
+- Layout: a card styled `rounded-xl border p-6 shadow-lg`, with a column inside: a row with "**$price** night" on the left and "★ rating" on the right, then `GuestCounter`, then a full-width accent button (`rounded-lg py-3`), then the line "You won't be charged yet". On mobile it sits inline after the amenities. From `md:` up it goes in the right column with `sticky top-24`. Parent: `RoomPage`. Child: `GuestCounter`.
+
+**GuestCounter**: a − / + stepper for the number of guests, kept within limits.
 
 - Props: `{ value: number; min?: number; max: number; onChange: (n: number) => void }` (default `min` is 1)
 - State: none (controlled).
-- Layout: a row with `justify-between items-center`. On the left is the "Guests" label; on the right, a round "−" `button`, the value, then a round "+" `button`. Each button is `disabled` at its limit and has an `aria-label`. The value has `aria-live="polite"`.
-- Parent: `BookingCard`.
+- Layout: a row with `items-center justify-between`: the "Guests" label, then a row of a round "−" button, the value (`aria-live="polite"`) and a round "+" button. Each button is disabled at its limit and has an `aria-label`. Parent: `BookingCard`.
 
-**BookingCard** (`BookingCard.tsx`): shows the nightly price, takes a guest count and offers a reserve button.
+Room component tree:
 
-- Props: `{ pricePerNight: number; rating: number; reviewCount: number; maxGuests: number }`
-- State: `guests: number` (`useState(1)`). It is a client component. The reserve button has no booking backend; clicking it only shows a confirmation line inline (`useState` boolean).
-- Layout: a card styled `rounded-xl border shadow-lg p-6` with a column inside: a row with "**$price** night" on the left and "★ rating" on the right, then `GuestCounter`, then a full-width `rounded-lg` accent button with `py-3`, then the line "You won't be charged yet". On mobile it sits inline after the amenities. From `lg:` up it goes in the right column with `sticky top-24`.
-- Parent: `RoomPage`. Children: `GuestCounter`.
-
-**RoomPage** awaits `params` (a Promise in this Next.js version), looks up the listing by `id` in `src/data/`, and calls `notFound()` if it is missing.
-
-- Layout: a column: `PhotoGallery` at full width, then `div.px-6` with `RoomHeader`, then `lg:grid lg:grid-cols-[1fr_380px] lg:gap-12`. The left column holds `HostInfo`, the description `p` and `AmenitiesGrid`; the right column holds `BookingCard`.
-
-**Room tree**
-
-```
-RoomPage (src/app/rooms/[id]/page.tsx, server; awaits params)
-├── PhotoGallery             (client: index)
-│   └── BackButton           (overlay → /catalog)
-├── RoomHeader
-└── div.grid (lg: 2 columns)
-    ├── left column
-    │   ├── HostInfo
-    │   ├── <p> description
-    │   └── AmenitiesGrid
-    └── right column
-        └── BookingCard      (client: guests, confirmed)
-            └── GuestCounter
-```
+- `RoomPage` (`src/app/rooms/[id]/page.tsx`, client: `room`, `isLoading`; reads `id` with `useParams`)
+  - `RoomSkeleton` (while loading)
+  - "Room not found" message and a `Link` to `/catalog` (when there is no match)
+  - otherwise:
+    - `PhotoGallery` (client: `index`)
+      - `BackButton` (as overlay, links to `/catalog`)
+    - `RoomHeader`
+    - body (one column on mobile, two from `md:` up)
+      - left column
+        - `HostInfo`
+        - description `<p>`
+        - `AmenitiesGrid`
+      - right column
+        - `BookingCard` (client: `guests`, `confirmed`)
+          - `GuestCounter`
