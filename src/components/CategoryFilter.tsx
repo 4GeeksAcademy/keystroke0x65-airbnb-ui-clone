@@ -15,7 +15,7 @@ const CategoryFilter = ({ categories, activeId, onChange }: CategoryFilterProps)
   <div
     role="group"
     aria-label="Filter by category"
-    className="mx-auto flex max-w-7xl snap-x gap-3 overflow-x-auto px-4 py-3 [scrollbar-width:none] md:px-8 [&::-webkit-scrollbar]:hidden"
+    className="mx-auto flex max-w-7xl snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-3 [scrollbar-width:none] md:scroll-px-8 md:px-8 [&::-webkit-scrollbar]:hidden"
   >
     <CategoryChip
       category={ALL}

@@ -18,7 +18,7 @@ const SortSelect = ({ value, onChange }: SortSelectProps) => (
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as SortOrder)}
-      className="rounded-lg border border-neutral-300 bg-white px-3 py-2 font-medium text-neutral-900 focus:outline-2 focus:outline-teal-600"
+      className="rounded-full border border-neutral-300 bg-white px-4 py-2 font-medium text-neutral-900 focus:outline-2 focus:outline-teal-600"
     >
       {OPTIONS.map((option) => (
         <option key={option.value} value={option.value}>

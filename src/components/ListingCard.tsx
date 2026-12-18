@@ -13,7 +13,7 @@ const ListingCard = ({ listing }: ListingCardProps) => (
     <div
       role="img"
       aria-label={`Photo of ${listing.title}`}
-      className={`aspect-square w-full rounded-xl ${listing.thumbnail} transition-opacity group-hover:opacity-90`}
+      className={`aspect-[4/3] w-full rounded-2xl md:aspect-square ${listing.thumbnail} transition-opacity group-hover:opacity-90`}
     />
     <div className="flex items-start justify-between gap-2">
       <h3 className="truncate font-semibold text-neutral-900">{listing.title}</h3>
@@ -21,6 +21,8 @@ const ListingCard = ({ listing }: ListingCardProps) => (
         <span aria-hidden="true">★ </span>
         <span className="sr-only">Rated </span>
         {listing.rating.toFixed(2)}
+        <span aria-hidden="true"> ({listing.reviewCount})</span>
+        <span className="sr-only">, {listing.reviewCount} reviews</span>
       </span>
     </div>
     <p className="-mt-1 text-sm text-neutral-500">{listing.location}</p>

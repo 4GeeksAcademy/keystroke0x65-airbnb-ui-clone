@@ -46,7 +46,9 @@ const HomePage = () => {
         />
       </div>
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8">
-        <h1 className="sr-only">Places to stay</h1>
+        <h1 className="mb-4 text-xl font-semibold text-neutral-900 md:mb-6 md:text-2xl">
+          Stays for you
+        </h1>
         <ListingGrid listings={visible} isLoading={isLoading} />
         <div className="mt-10 flex justify-center">
           <Link

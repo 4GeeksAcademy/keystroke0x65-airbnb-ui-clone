@@ -158,6 +158,16 @@ The specs started from what the screenshots show. These changes bring them in li
 19. **Amenities in 2 columns on mobile.** The screenshot lists one amenity per row. The brief asks for 2 columns, which keeps the list short at 375px. Each item is an `AmenityItem`.
 20. **Simpler booking card.** The screenshot shows a "from" price, a date picker and room types. The brief needs only the nightly price, a guest counter and a reserve button. `BookingCard` takes just `pricePerNight` and `maxGuests`. "Reserve" only shows a demo confirmation line.
 21. **Not-found and loaded states as components.** The screenshot only shows a loaded room. The brief adds a not-found message, so the page switches between `RoomSkeleton`, `RoomNotFound` and `RoomDetails`. This keeps the page file short.
+22. **Visual comparison fixes.** After comparing 375px screenshots of the clone (`docs/screenshots/clone-*.png`) with the references:
+    - The category row keeps its left padding when scroll-snapping (`scroll-px-4 md:scroll-px-8`), so the "All" chip is no longer clipped.
+    - The Geist font is applied (`--font-sans` in `globals.css`, `font-sans` on `<body>`).
+    - Card photos are `aspect-[4/3]` on mobile and `md:aspect-square`, with `rounded-2xl`. The skeleton matches.
+    - Cards show the review count next to the rating ("★ 4.90 (128)").
+    - The sort control is a pill (`rounded-full px-4`).
+    - Home has a visible "Stays for you" `h1`.
+    - The room page has an "About this place" heading above the description.
+
+    These details override the older values in the specs below.
 
 ### Home spec (docs/screenshots/home.png)
 

@@ -25,7 +25,12 @@ const RoomDetails = ({ room }: RoomDetailsProps) => (
           location={room.location}
         />
         <HostInfo host={room.host} />
-        <p className="leading-relaxed text-neutral-700">{room.description}</p>
+        <section aria-labelledby="about-heading" className="flex flex-col gap-3">
+          <h2 id="about-heading" className="text-xl font-semibold text-neutral-900">
+            About this place
+          </h2>
+          <p className="leading-relaxed text-neutral-700">{room.description}</p>
+        </section>
         <AmenitiesGrid amenities={room.amenities} />
       </div>
       <aside className="md:sticky md:top-24">
