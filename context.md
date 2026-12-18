@@ -10,7 +10,7 @@ The user is a traveler, on their phone, looking for a place to stay. They browse
 
 **Home (`/`)**: The home page shows a navbar with the logo, a search bar and a user menu. Below it is a row of categories that scrolls sideways, then a grid of listing cards. While the listings load, grey placeholder cards show instead. Typing in the search bar filters the cards as you type. Picking a category filters them too. Tapping a card opens that room.
 
-**Catalog (`/catalog`)**: The catalog lists every stay. At the top it shows how many results there are and a control to sort them by price, ascending or descending. The results use the same listing cards as the home page. A map placeholder sits beside the list on desktop and below it on mobile. The user can change the sort order and tap a card to open that room.
+**Catalog (`/catalog`)**: The catalog lists every stay, under the same navbar as the home page. At the top of the results it shows how many stays there are and a control to sort them by price, ascending or descending. The results use the same listing cards as the home page. A map placeholder sits beside the list on desktop and below it on mobile. Typing in the navbar search filters the results as you type. The user can also change the sort order and tap a card to open that room.
 
 **Room detail (`/rooms/[id]`)**: The room page shows a photo gallery with previous and next buttons. Below it are the title, rating, number of reviews and location, then information about the host and a grid of amenities. A booking card shows the price per night and has a guest counter. A back button returns the user to the catalog. If the id in the URL doesn't match a room, the page shows a "Room not found" message.
 
@@ -20,11 +20,11 @@ Components marked *(shared)* are used on more than one page.
 
 **Home**
 
-- `Navbar`
-  - `Logo`
-  - `SearchBar`
-  - `UserMenu`
-- `CategoryFilter`
+- `Navbar` *(shared: Home, Catalog)*
+  - `Logo` *(shared)*
+  - `SearchBar` *(shared)*
+  - `UserMenu` *(shared)*
+- `CategoryFilter` (adds an "All" chip before the categories)
   - `CategoryChip`
 - `ListingGrid` *(shared: Home, Catalog)*
   - `ListingCard` *(shared: Home, Catalog)*
@@ -32,12 +32,18 @@ Components marked *(shared)* are used on more than one page.
 
 **Catalog**
 
-- `CatalogHeader`
-- `ResultsToolbar`
+- `Navbar` *(shared)*
+  - `Logo` *(shared)*
+  - `SearchBar` *(shared)*
+  - `UserMenu` *(shared)*
+- `ResultsHeader`
+  - `SortSelect`
 - `ListingGrid` *(shared)*
   - `ListingCard` *(shared)*
   - `ListingCardSkeleton` *(shared)*
 - `MapPlaceholder`
+
+The star rating and the photo placeholder are written directly inside `ListingCard`. There are no separate `StarRating` or `PhotoPlaceholder` components.
 
 **Room detail**
 
@@ -68,9 +74,11 @@ Every page loads its mock data in a `useEffect` that runs once, on mount. It set
 
 - `listings` (`Listing[]`, starts as `[]`).
 - `isLoading` (`boolean`, starts as `true`).
-- `sort` (`SortOrder`, starts as `"price-asc"`).
+- `query` (`string`, starts as `""`). This is the search text. It is passed to `Navbar`, which passes it to `SearchBar`.
+- `sortOrder` (`SortOrder`, starts as `"price-asc"`).
 - `useEffect` (mount only): the simulated load.
-- The sorted list is computed on each render from `listings` and `sort`.
+- The visible list is computed on each render. `listings` is filtered by `query` (title or location, case-insensitive), then a copy is sorted by `pricePerNight` (`[...list].sort(...)`). The state array is never sorted in place.
+- Each page keeps its own `query`, so search text typed on Home is not carried over to the Catalog.
 
 **Room detail** (`src/app/rooms/[id]/page.tsx`)
 
@@ -122,9 +130,16 @@ The specs started from what the screenshots show. These changes bring them in li
 2. **One desktop breakpoint.** The brief sets desktop at 768px, so every spec uses `md:` and nothing else (no `sm:`, `lg:` or `xl:`).
 3. **Map below the cards on mobile.** The screenshot shows the map above the list. The brief puts it below.
 4. **Room page loading state.** The brief asks for a loading state on every page, so the room page gets `isLoading`, a skeleton and a "Room not found" message.
-5. **Search filters in place.** The search bar on the reference site leads to a results page. The brief wants it to filter the home cards on every keystroke, so `query` lives in the Home page and `SearchBar` is a controlled input. It is no longer a form that goes to `/catalog`, so the catalog shows all rooms.
-6. **Load once on mount.** The home page loads its data once. Category and search filter the loaded list on each render and do not reload it. The old `HomeListings` wrapper is gone, and its state moved into the Home page.
+5. **Search filters in place.** The search bar on the reference site leads to a results page. The brief wants it to filter the cards on every keystroke, so `query` lives in the page and `SearchBar` is a controlled input. It is not a form that goes to `/catalog`.
+6. **Load once on mount.** Each page loads its data once. Category, search and sort work on the loaded list on each render and do not reload it. The old `HomeListings` wrapper is gone, and its state moved into the Home page.
 7. **Placeholder images.** Images are Tailwind colour blocks instead of photos, so there are no image files or `next/image`.
+8. **Catalog reuses the Home navbar.** The screenshot shows a compact header with a back arrow and a search summary. The brief wants the same search on the catalog, so the catalog uses `Navbar` with live search instead. `CatalogHeader` was dropped.
+9. **Results header with a separate sort control.** The screenshot shows only a results count. The brief adds price sorting, so `ResultsHeader` shows the count and holds `SortSelect`, a small controlled `<select>`. This replaces the planned `ResultsToolbar`.
+10. **Two-column cards on the catalog.** The screenshot shows one large card per row. From `md:` up, the catalog grid uses 2 columns so it fits beside the map (about 60% list, 40% map).
+11. **One sticky header per page.** Each page wraps its header in a single sticky `div`. On Home, the navbar and the category row stick together, so the categories never slide under the navbar. `Navbar` itself is not sticky.
+12. **"All" chip.** The reference has no way to clear a category. `CategoryFilter` adds an "All" chip first, and clicking the active chip also clears the filter.
+13. **No `StarRating` or `PhotoPlaceholder` components.** Both are a line or two of markup, so they live inside `ListingCard`.
+14. **Original brand.** The app is called "nookstay". It uses a teal accent and its own house icon, not the reference site's name, logo or colours.
 
 ### Home spec (docs/screenshots/home.png)
 
@@ -136,27 +151,27 @@ Types come from `src/types/listing.ts` (see Data shapes above).
 
 - Props: none.
 - State: `listings`, `isLoading`, `query` and `activeCategory`, plus the mount-only `useEffect` (see State and data loading). It is a client component.
-- Layout: a column holding `Navbar`, then `CategoryFilter` (sticky under the navbar), then a `main` with `px-4 py-6` that contains `ListingGrid`. The categories come from `src/data/categories.ts`.
+- Layout: a column. First comes one sticky wrapper (`sticky top-0 z-20 bg-white shadow-sm`) holding `Navbar` and `CategoryFilter`, so they stick together. Then a `main` (`mx-auto max-w-7xl px-4 py-6`, `md:px-8 md:py-8`) holding a visually hidden `h1`, `ListingGrid`, and a centred "Show all stays" `Link` to `/catalog` under the grid. The categories come from `src/data/categories.ts`.
 
-**Navbar**: the sticky top bar holding the logo, the search bar and the user menu.
+**Navbar** (shared with Catalog): the top bar holding the logo, the search bar and the user menu.
 
 - Props: `{ query: string; onQueryChange: (value: string) => void }`, passed straight through to `SearchBar`.
 - State: none.
-- Layout: `sticky top-0 z-20 bg-white border-b px-4 py-3`, laid out as a row with `items-center gap-3`. Its children, left to right, are `Logo`, `SearchBar` (`flex-1`) and `UserMenu`. Parent: `HomePage`.
+- Layout: a `header` with `border-b bg-white`, holding a `nav` row (`mx-auto max-w-7xl flex items-center gap-3 px-4 py-3`, `md:px-8`). Its children, left to right, are `Logo`, `SearchBar` (in a `flex-1` wrapper) and `UserMenu`. It is not sticky itself; the page's sticky wrapper handles that. Parents: `HomePage` and `CatalogPage`.
 
-**Logo**: the brand mark, linking to the home page.
+**Logo** (shared with Catalog): the brand mark, linking to the home page.
 
 - Props: `{ compact?: boolean }` (`compact` shows the icon without the wordmark)
 - State: none.
-- Layout: a `Link href="/"` with an icon and the brand name in a row. The wordmark is `hidden md:inline` unless `compact`. Parent: `Navbar`.
+- Layout: a `Link href="/"` (`aria-label="nookstay home"`) holding a row: a teal house icon (inline SVG) and the "nookstay" wordmark. The wordmark is `hidden md:inline` unless `compact`. Parent: `Navbar`.
 
-**SearchBar**: a controlled, pill-shaped search input that filters the home cards as you type.
+**SearchBar** (shared with Catalog): a controlled, pill-shaped search input that filters the cards as you type.
 
 - Props: `{ value: string; onChange: (value: string) => void; placeholder?: string }` (default placeholder `"Search destinations"`)
-- State: none (controlled by `HomePage`).
-- Layout: a `div` with `role="search"`, styled `rounded-full border shadow-md`, laid out as a row: magnifier icon, then an `input type="search"` (`flex-1`) that calls `onChange(e.target.value)` on every keystroke. When `value` isn't empty, a small clear (×) button appears and calls `onChange("")`. Parent: `Navbar`.
+- State: none (controlled by the page). It is a client component because it has event handlers.
+- Layout: a `div` with `role="search"`, styled `rounded-full border shadow-md` (and `md:mx-auto md:max-w-md`), laid out as a row: magnifier icon, then an `input type="search"` (`flex-1`) that calls `onChange(e.target.value)` on every keystroke. When `value` isn't empty, a small clear (✕) button appears and calls `onChange("")`. Parent: `Navbar`.
 
-**UserMenu**: a round avatar/menu button that opens a small dropdown of in-app links.
+**UserMenu** (shared with Catalog): a round avatar/menu button that opens a small dropdown of in-app links.
 
 - Props: `{ links?: { label: string; href: string }[] }` (default: Home `/` and Browse stays `/catalog`)
 - State: `open: boolean` (`useState`). A `useEffect` closes the menu on Escape or on a click outside it, and cleans up its listeners. It is a client component. It has no login items.
@@ -166,25 +181,25 @@ Types come from `src/types/listing.ts` (see Data shapes above).
 
 - Props: `{ categories: Category[]; activeId: string | null; onChange: (id: string | null) => void }`
 - State: none (controlled by `HomePage`).
-- Layout: a row styled `flex gap-3 overflow-x-auto px-4 py-3 snap-x` with the scrollbar hidden. The first chip is "All" (`null`). Parent: `HomePage`. Children: `CategoryChip` × n.
+- Layout: a row styled `flex gap-3 overflow-x-auto px-4 py-3 snap-x` (`md:px-8`) with the scrollbar hidden, and `role="group"`. The first chip is "All" (🏠), which is active when `activeId` is `null`. Clicking a category selects it, and clicking the active category again clears it back to `null`. Parent: `HomePage`. Children: the "All" chip, then `CategoryChip` × n.
 
 **CategoryChip**: one selectable category pill.
 
 - Props: `{ category: Category; isActive: boolean; onClick: () => void }`
 - State: none.
-- Layout: a `button` holding a row of icon and label, styled `shrink-0 snap-start rounded-full border px-4 py-2`. When active it adds `border-neutral-900 bg-neutral-100 font-semibold` and sets `aria-pressed`. Parent: `CategoryFilter`.
+- Layout: a `button` holding a row of icon and label, styled `shrink-0 snap-start rounded-full border px-4 py-2 text-sm`. When active it uses `border-neutral-900 bg-neutral-100 font-semibold`. When inactive it uses `border-neutral-200 text-neutral-600` and darkens on hover. It sets `aria-pressed`. It is a client component. Parent: `CategoryFilter`.
 
 **ListingGrid** (shared with Catalog): lays out listing cards in a responsive grid, with skeletons while loading.
 
 - Props: `{ listings: Listing[]; isLoading?: boolean; skeletonCount?: number; columns?: 2 | 3 }` (default `skeletonCount` is 6; `columns` is how many columns to use from `md:` up, default 3)
 - State: none.
-- Layout: `grid grid-cols-1 gap-6`, plus `md:grid-cols-3` (or `md:grid-cols-2` when `columns` is 2). It renders `ListingCardSkeleton` × `skeletonCount` while loading, `ListingCard` × n otherwise, and a short "No stays match your search" message when the list is empty. Parents: `HomePage` and `CatalogPage`.
+- Layout: `grid grid-cols-1 gap-x-6 gap-y-8`, plus `md:grid-cols-3` (or `md:grid-cols-2` when `columns` is 2). The full class names sit in a lookup object so Tailwind can find them. It sets `aria-busy` while loading. It renders `ListingCardSkeleton` × `skeletonCount` while loading, `ListingCard` × n otherwise, and "No stays match your search." when loading is done and the list is empty. Parents: `HomePage` (3 columns) and `CatalogPage` (2 columns).
 
 **ListingCard** (shared with Catalog): one listing as a tappable card linking to its room page.
 
 - Props: `{ listing: Listing }` (it links to `/rooms/${listing.id}`)
 - State: none.
-- Layout: a `Link` wrapping a column. On top, a placeholder block styled `aspect-square w-full rounded-xl`, using `listing.thumbnail` as its background class. Below it: a row with the title (truncated, `font-semibold`) and "★ rating" pushed apart with `justify-between`, then the location (muted), then "**$price** night". Parent: `ListingGrid`.
+- Layout: a `Link` wrapping a column, with a teal focus outline. On top, a placeholder block styled `aspect-square w-full rounded-xl` with `role="img"`, using `listing.thumbnail` as its background class; it dims slightly on hover. Below it: a row with the title (truncated, `font-semibold`) and "★ rating" (two decimals, e.g. "★ 4.90") pushed apart with `justify-between`, then the location (muted), then "**$price** night". The star and the photo block are written inline; there are no `StarRating` or `PhotoPlaceholder` components. Parent: `ListingGrid`.
 
 **ListingCardSkeleton** (shared with Catalog): a grey pulsing placeholder shaped like `ListingCard`.
 
@@ -195,55 +210,66 @@ Types come from `src/types/listing.ts` (see Data shapes above).
 Home component tree:
 
 - `HomePage` (`src/app/page.tsx`, client: `listings`, `isLoading`, `query`, `activeCategory`)
-  - `Navbar`
-    - `Logo`
-    - `SearchBar` (controlled: `value={query}`, `onChange={setQuery}`)
-    - `UserMenu` (client: `open`)
-  - `CategoryFilter`
-    - `CategoryChip` × n
+  - sticky header wrapper
+    - `Navbar`
+      - `Logo`
+      - `SearchBar` (controlled: `value={query}`, `onChange={setQuery}`)
+      - `UserMenu` (client: `open`)
+    - `CategoryFilter`
+      - "All" chip, then `CategoryChip` × n
   - `main`
-    - `ListingGrid`
+    - `ListingGrid` (3 columns from `md:`)
       - `ListingCard` × n, or `ListingCardSkeleton` × 6 while loading
+    - "Show all stays" `Link` to `/catalog`
 
 ### Catalog spec (docs/screenshots/catalog.png)
 
-What the screenshot shows: a compact header with a back arrow, a pill summarising the search and a filter icon. Below it is a row of filter pills that scrolls sideways, then a map with price markers. A sheet over the bottom of the map shows the results count, followed by a single column of large listing cards (a rounded photo, then title, rating, location and price). The filter pills are out of scope. The map becomes a static placeholder below the cards on mobile, and price sorting comes from the brief.
+What the screenshot shows: a compact header with a back arrow, a pill summarising the search and a filter icon. Below it is a row of filter pills that scrolls sideways, then a map with price markers. A sheet over the bottom of the map shows the results count, followed by a single column of large listing cards (a rounded photo, then title, rating, location and price). The filter pills are out of scope. The compact header becomes the shared `Navbar` with live search, the map becomes a static placeholder below the cards on mobile, and price sorting comes from the brief.
 
-**CatalogPage** (`src/app/catalog/page.tsx`): loads all rooms, sorts them by price and arranges the list and map.
+**CatalogPage** (`src/app/catalog/page.tsx`): loads all rooms, filters them by the search text, sorts them by price and arranges the list and the map.
 
 - Props: none.
-- State: `listings`, `isLoading` and `sort`, plus the mount-only `useEffect` (see State and data loading). The sorted list is computed each render by copying `listings` and sorting by `pricePerNight`. It is a client component.
-- Layout: a column holding `CatalogHeader`, then `ResultsToolbar`, then a body. On mobile the body is a column with `ListingGrid` first and `MapPlaceholder` below it. From `md:` up it is `grid grid-cols-[1fr_40%] gap-6`, with the list (`columns={2}`) on the left and the map on the right.
+- State: `listings`, `isLoading`, `query` and `sortOrder`, plus the mount-only `useEffect` (see State and data loading). The visible list is computed each render: filter `listings` by `query`, then sort a copy (`[...list].sort(...)`) by `pricePerNight`. It is a client component.
+- Layout: a column. First comes a sticky wrapper (`sticky top-0 z-20 bg-white shadow-sm`) holding `Navbar`. Then a `main` (`mx-auto max-w-7xl px-4 py-6`, `md:px-8`). On mobile, `main` is a column (`flex flex-col gap-8`): a results `section` (`ResultsHeader` and `ListingGrid`), then an `aside` with `MapPlaceholder` below the cards. From `md:` up, `main` is `grid grid-cols-[3fr_2fr] items-start gap-8`: the results take about 60% on the left and the map about 40% on the right. The `aside` is `md:sticky md:top-24`, so the map stays just under the header while the cards scroll.
 
-**CatalogHeader**: the top bar with a back link to home and the page title.
+**Navbar / Logo / SearchBar / UserMenu**: reused unchanged from the Home spec. `SearchBar` gets `value={query}` and `onChange={setQuery}` from `CatalogPage`, so the results filter as you type.
 
-- Props: `{ title?: string }` (default `"All stays"`)
+**ResultsHeader**: shows how many stays match and holds the sort control.
+
+- Props: `{ count: number; isLoading: boolean; sortOrder: SortOrder; onSortChange: (value: SortOrder) => void }`
 - State: none.
-- Layout: `sticky top-0 z-20 bg-white border-b px-4 py-3`, laid out as a row: a round back `Link` to `/`, then the title pill (`flex-1 rounded-full border text-center`). Parent: `CatalogPage`.
+- Layout: a row with `items-center justify-between gap-3 pb-4`. On the left is an `h1` (`text-lg font-semibold`, `aria-live="polite"`) reading "Loading stays…" while loading, then "{n} stays" ("1 stay" when there is one). On the right is `SortSelect`. Parent: `CatalogPage` (results section). Child: `SortSelect`.
 
-**ResultsToolbar**: shows the results count and a price sort control.
+**SortSelect**: a controlled dropdown for the price sort order.
 
-- Props: `{ count: number; sort: SortOrder; onSortChange: (sort: SortOrder) => void }`
-- State: none (controlled).
-- Layout: a row with `items-center justify-between px-4 py-3`. On the left is "{count} stays" (`font-semibold`); on the right, a labelled `select` with "Price: low to high" and "Price: high to low". While loading, the count shows "Loading…". Parent: `CatalogPage`.
+- Props: `{ value: SortOrder; onChange: (value: SortOrder) => void }`
+- State: none (controlled by `CatalogPage`). It is a client component because it has an event handler.
+- Layout: a `label` row holding the text "Sort by" (visually hidden on mobile, shown from `md:` up) and a `select` (`rounded-lg border px-3 py-2`) with two options: "Price: low to high" (`price-asc`) and "Price: high to low" (`price-desc`). Parent: `ResultsHeader`.
 
-**MapPlaceholder**: a grey panel standing in for the map.
+**MapPlaceholder**: a grey box standing in for the map.
 
-- Props: `{ label?: string }` (default `"Map coming soon"`)
+- Props: `{ label?: string }` (default `"Map"`)
 - State: none.
-- Layout: `rounded-xl bg-neutral-200 grid place-items-center text-neutral-500`. It is `h-48` on mobile, below the cards, and `sticky top-20 h-[calc(100vh-6rem)]` from `md:` up. Parent: `CatalogPage`.
+- Layout: `grid place-items-center rounded-xl bg-neutral-200 text-neutral-500`, with `role="img"` and `aria-label="Map placeholder"`. It is `h-64` on mobile, below the cards, and `md:h-[calc(100vh-8rem)]` from `md:` up. Parent: the `aside` in `CatalogPage`.
 
-**ListingGrid / ListingCard / ListingCardSkeleton**: reused unchanged from the Home spec.
+**ListingGrid / ListingCard / ListingCardSkeleton**: reused unchanged from the Home spec. The catalog passes `columns={2}`.
 
 Catalog component tree:
 
-- `CatalogPage` (`src/app/catalog/page.tsx`, client: `listings`, `isLoading`, `sort`)
-  - `CatalogHeader`
-  - `ResultsToolbar`
-  - body (column on mobile, two columns from `md:` up)
-    - `ListingGrid` (`columns={2}`)
-      - `ListingCard` × n, or `ListingCardSkeleton` × 6 while loading
-    - `MapPlaceholder` (below the cards on mobile, right column from `md:` up)
+- `CatalogPage` (`src/app/catalog/page.tsx`, client: `listings`, `isLoading`, `query`, `sortOrder`)
+  - sticky header wrapper
+    - `Navbar`
+      - `Logo`
+      - `SearchBar` (controlled: `value={query}`, `onChange={setQuery}`)
+      - `UserMenu` (client: `open`)
+  - `main` (column on mobile, `3fr / 2fr` grid from `md:`)
+    - results `section`
+      - `ResultsHeader`
+        - `SortSelect` (controlled: `value={sortOrder}`, `onChange={setSortOrder}`)
+      - `ListingGrid` (`columns={2}`)
+        - `ListingCard` × n, or `ListingCardSkeleton` × 6 while loading
+    - `aside` (below the cards on mobile, sticky right column from `md:`)
+      - `MapPlaceholder`
 
 ### Room spec (docs/screenshots/room.png)
 
